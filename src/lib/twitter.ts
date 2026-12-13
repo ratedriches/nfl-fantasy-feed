@@ -40,13 +40,15 @@ interface RawTweet {
   retweeted_tweet?: unknown;
 }
 
-interface LastTweetsResponse {
-  status: string;
-  data?: { tweets?: RawTweet[] };
+interface SearchResponse {
+  tweets?: RawTweet[];
 }
 
 async function fetchTweetsForHandle(handle: string): Promise<RawTweet[]> {
-  const url = `${API_BASE}/twitter/user/last_tweets?userName=${encodeURIComponent(handle)}`;
+  // Use search rather than /twitter/user/last_tweets, which can return
+  // timelines that are weeks old, differing from one request to the next.
+  const query = `from:${handle} -filter:replies`;
+  const url = `${API_BASE}/twitter/tweet/advanced_search?queryType=Latest&query=${encodeURIComponent(query)}`;
   const res = await fetch(url, {
     headers: { "X-API-Key": process.env.TWITTER_API_KEY! },
     // Beat writer tweets change fast enough that we don't want Next's own
@@ -54,11 +56,11 @@ async function fetchTweetsForHandle(handle: string): Promise<RawTweet[]> {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`twitterapi.io ${res.status} for @${handle}`);
-  const data = (await res.json()) as LastTweetsResponse;
-  if (data.status !== "success") throw new Error(`twitterapi.io error for @${handle}: ${data.status}`);
+  const data = (await res.json()) as SearchResponse;
+  if (!Array.isArray(data.tweets)) throw new Error(`twitterapi.io error for @${handle}: no tweets in response`);
   // Retweets carry the original post's content in `retweeted_tweet`; skip them
   // so beat writer feeds show original reporting, not reposts of other people's.
-  return (data.data?.tweets ?? []).filter((t) => !t.retweeted_tweet).slice(0, TWEETS_PER_WRITER);
+  return data.tweets.filter((t) => !t.retweeted_tweet).slice(0, TWEETS_PER_WRITER);
 }
 
 function toTweet(raw: RawTweet, team: Team, authorName: string, authorHandle: string, authorOutlet: string): Tweet {
