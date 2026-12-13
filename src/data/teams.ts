@@ -213,7 +213,7 @@ export const teams: Team[] = [
     secondaryColor: "#FFC20E",
     textColor: "#ffffff",
     beatWriters: [
-      { name: "Kris Rhim", handle: "krisrhim1", outlet: "Chargers Beat" },
+      { name: "Alanis Thames", handle: "alanisthames", outlet: "ESPN" },
     ],
   },
   {
